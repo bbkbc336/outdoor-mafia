@@ -330,7 +330,8 @@ async function confirmKillByQr(val, name) {
   const yes = await confirmBox(`${t.name} 님을 암살합니까?`, '실행하면 되돌릴 수 없습니다.', '암살 실행', true);
   if (!yes) return;
   const r = await act('kill', { qr: val });
-  if (r) { killFlash(); toast(`${r.targetName} 님을 암살했습니다. 자연스럽게 자리를 떠나세요.`, 'good', 3500); }
+  // 성공 알림에는 대상 이름을 띄우지 않습니다(화면 위에 크게 떠서 옆 사람이 볼 수 있음).
+  if (r) { killFlash(); toast('🔪 암살했습니다. 자연스럽게 자리를 떠나세요.', 'good', 3500); }
 }
 
 function openKill() {
@@ -346,7 +347,8 @@ function openKill() {
       const yes = await confirmBox(`${b.dataset.name} 님을 암살합니까?`, '실행하면 되돌릴 수 없습니다.', '암살 실행', true);
       if (!yes) return;
       const r = await act('kill', { target: b.dataset.id });
-      if (r) { killFlash(); toast(`${r.targetName} 님을 암살했습니다. 자연스럽게 자리를 떠나세요.`, 'good', 3500); }
+      // 성공 알림에는 대상 이름을 띄우지 않습니다(화면 위에 크게 떠서 옆 사람이 볼 수 있음).
+      if (r) { killFlash(); toast('🔪 암살했습니다. 자연스럽게 자리를 떠나세요.', 'good', 3500); }
     },
   });
 }
