@@ -235,7 +235,7 @@ async function handleScan(value) {
       report: () => askPlace(value),
     });
   } else if (r.kind === 'person' && killByScan() && S.view.mafia && S.view.me.status === 'alive' && S.view.mafia.targets.some(x => x.name === r.name)) {
-    if (!killReady()) return toast(`${r.message} 아직 암살 대기시간입니다.`, '', 3000);
+    if (!killReady()) return toast(`${r.message} ${killWaitText()}`, '', 3500);
     confirmKillByQr(value, r.name);
   } else if (r.kind === 'question') toast('표지를 보고 아래에서 답을 고르세요.', '', 3000);
   else if (r.kind === 'game') openGame(r.taskId, r.game, r.data, r.readyAt);
@@ -305,6 +305,14 @@ function killFlash() {
 
 const killByScan = () => !!(S.view && S.view.settings && S.view.settings.killByScan);
 const killReady = () => { const m = S.view && S.view.mafia; return !!m && m.killReadyAt <= serverNow() && !S.view.paused; };
+// 암살 대기시간이 남았을 때 알려 줄 문구 (예: "1분 5초", "45초")
+function killWaitText() {
+  const v = S.view, m = v && v.mafia;
+  if (!m) return '';
+  if (v.paused) return '일시 정지 중이라 지금은 암살할 수 없습니다.';
+  const sec = Math.max(1, Math.ceil(((m.killReadyAt || 0) - serverNow()) / 1000));
+  return `⏳ 암살 대기시간 ${sec >= 60 ? `${Math.floor(sec / 60)}분 ${sec % 60}초` : `${sec}초`} 남았습니다.`;
+}
 
 // 등 QR 찍기 모드: 상대 등 QR을 직접 찍어야 암살됩니다.
 function openKillScan() {
@@ -375,7 +383,12 @@ function renderBars() {
     ${v.phase !== 'lobby' && v.phase !== 'briefing' && v.phase !== 'ended' ? statusChip(v.me) : ''}`;
   ban.innerHTML = (!S.online ? '<div class="banner off">연결 끊김 — 재연결 중입니다. 지금은 행동할 수 없습니다.</div>' : '')
     + (v.paused ? '<div class="banner pause">⏸ 일시 정지 — 진행자 안내를 기다리세요</div>' : '');
-  document.querySelectorAll('[data-needs-online]').forEach(b => { b.disabled = !S.online || v.paused || b.dataset.off === '1'; });
+  document.querySelectorAll('[data-needs-online]').forEach(b => {
+    // 대기 중인 암살 버튼은 눌리게 두고(누르면 남은 시간 안내) 흐리게만 보입니다.
+    const waitKill = b.dataset.a === 'kill' && b.dataset.off === '1';
+    b.disabled = !S.online || (v.paused && !waitKill) || (b.dataset.off === '1' && !waitKill);
+    if (waitKill) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+  });
 }
 
 function render() {
@@ -708,7 +721,7 @@ app.addEventListener('click', (e) => {
   }
   if (a === 'ack') return act('ack');
   if (a === 'scan') return openScan();
-  if (a === 'kill') return openKill();
+  if (a === 'kill') return killReady() ? openKill() : toast(killWaitText(), '', 3000);
   if (a === 'bigList') return openModal(`<h2>생존자와 회의 기록</h2>${secretInfo(S.view, true)}<button data-act="close" style="margin-top:16px">닫기</button>`);
   if (a === 'emergency') return doEmergency();
   if (a === 'vote') return openVote(b.dataset.id, b.dataset.name);

@@ -630,3 +630,5 @@ select.locno { flex: 0 0 6.6em; width: 6.6em; min-width: 0; padding-left: 8px; p
 .locedit .row > input { min-width: 0; }
 /* 미션 바꾸기: 임무 카드 아래 작은 버튼 */
 button.swapbtn { display: block; width: 100%; margin-top: 10px; }
+/* 대기 중인 암살 버튼: 누를 수는 있지만(남은 시간 안내) 흐리게 */
+button.danger[aria-disabled="true"] { opacity: .5; }
