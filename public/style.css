@@ -641,3 +641,5 @@ button.swapbtn { display: block; width: 100%; margin-top: 10px; }
 .picklist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .picklist .choice { margin-top: 0; min-height: 58px; text-align: center; overflow-wrap: anywhere; }
 .picklist [hidden], .pickwrap [hidden] { display: none; }
+/* 진행자 탈락자 정체: 미발견 사망은 노랑으로 눈에 띄게 */
+.chip.warn { background: rgba(255, 210, 63, .18); color: #ffd23f; border-color: #ffd23f; }

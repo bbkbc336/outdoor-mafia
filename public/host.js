@@ -165,8 +165,8 @@ function tabRun(v) {
   } else if (['gathering', 'discussion'].includes(v.phase)) {
     const m = v.meeting || {};
     main = `<div class="card hl"><div class="phase">${v.phase === 'gathering' ? '회의 집결' : '토론'}</div>
-        <p>${m.trigger === 'report' ? `🚨 ${esc(m.by)} → ${esc(m.body)} 신고${m.where ? ` (📍 ${esc(m.where)})` : ''}` : m.trigger === 'emergency' ? `📢 ${esc(m.by)} 긴급회의` : '📢 진행자 소집'}</p>
-        <p>공개된 탈락자: <b>${(m.revealed || []).map(esc).join(', ') || '없음'}</b></p>
+        <p>${m.trigger === 'report' ? `🚨 ${esc(m.by)} → ${who(v, m.body)} 신고${m.where ? ` (📍 ${esc(m.where)})` : ''}` : m.trigger === 'emergency' ? `📢 ${esc(m.by)} 긴급회의` : '📢 진행자 소집'}</p>
+        <p>공개된 탈락자: <b>${(m.revealed || []).map(n => who(v, n)).join(', ') || '없음'}</b></p>
         <p class="small muted">집결 장소: ${esc(m.place)}</p>
         ${v.phaseEndsAt ? `${v.phase === 'gathering' ? '<p class="small muted">시간이 되면 자동으로 토론이 시작됩니다</p>' : ''}<div class="timer" data-until="${v.phaseEndsAt}" ${v.paused ? `data-frozen="${v.remainMs}"` : ''}></div>` : ''}</div>
       <div class="btns">${v.phase === 'gathering'
@@ -184,6 +184,7 @@ function tabRun(v) {
   } else if (v.phase === 'result') {
     const r = v.lastResult || {};
     main = `<div class="card hl"><div class="phase">투표 결과</div><p class="big" style="font-size:24px">${esc(r.why)}</p>
+        ${r.ejected ? `<p>추방된 사람의 정체: ${who(v, r.ejected)}${r.ejectedRole ? '' : ' <span class="small muted">(참가자에게는 공개 안 됨)</span>'}</p>` : ''}
         <ul class="list">${(r.tally || []).map(t => `<li><span class="name">${esc(t.name)}</span><b>${t.count}표</b></li>`).join('')}
         <li><span class="name">건너뛰기</span><b>${r.skip}</b></li><li><span class="name muted">미투표</span>${r.noVote}</li></ul>
         ${v.phaseEndsAt ? `<p class="small muted" style="margin-bottom:0">자동 재개까지</p><div class="timer" data-until="${v.phaseEndsAt}" ${v.paused ? `data-frozen="${v.remainMs}"` : ''}></div>` : ''}</div>
@@ -204,13 +205,27 @@ function tabRun(v) {
   const bigScreen = `<div class="card"><h3>📺 큰 화면</h3>
     <p class="small muted">TV나 노트북에 띄워 두면 입장 QR, 진행률, 회의·투표 시간을 크게 보여 주고 소리·음성으로 안내합니다. 역할 같은 비밀은 나오지 않습니다.</p>
     <div class="row"><a class="btn" href="/screen?room=${v.code}" target="_blank">이 기기에서 열기</a><button class="sm" data-run="copyScreen">다른 기기용 링크 복사</button></div></div>`;
-  return main + bigScreen + dangerZone + `<details class="card"><summary style="font-weight:800;cursor:pointer">다른 기기에서 진행하기</summary>
+  return main + deadCard(v) + bigScreen + dangerZone + `<details class="card"><summary style="font-weight:800;cursor:pointer">다른 기기에서 진행하기</summary>
     <p class="small muted">이 링크를 연 기기도 진행자가 됩니다. 참가자에게 보여 주지 마세요.</p>
     <button class="sm" data-run="copyHost">진행자 링크 복사</button>
     <p class="small muted" style="margin-top:14px">완전히 새 방이 필요하면:</p>
     <button class="sm" data-run="newRoom">이 기기에서 새 방 만들기</button></details>`;
 }
 
+// 진행자만 보는 탈락자 정체: 이름 옆에 시민·마피아 표시(참가자 화면에는 나오지 않음)
+function who(v, name) {
+  const p = (v.players || []).find(x => x.name === name);
+  return `${esc(name)}${p && p.role ? ` <span class="chip ${p.role}">${ROLE_NAME[p.role]}</span>` : ''}`;
+}
+function deadCard(v) {
+  if (!v.startedAt && !['active', 'gathering', 'discussion', 'voting', 'result', 'ended'].includes(v.phase)) return '';
+  const out = (v.players || []).filter(p => p.status && p.status !== 'alive');
+  if (!out.length) return '';
+  const order = { dead: 0, deadRevealed: 1, ejected: 2 };
+  return `<div class="card"><h3 style="margin:0 0 6px">탈락자 정체 <span class="small muted">(진행자만 보임)</span></h3>
+    <ul class="list">${out.slice().sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3)).map(p => `<li><span class="name">${esc(p.name)}</span>
+      <span class="chip ${p.role}">${ROLE_NAME[p.role] || '?'}</span><span class="chip ${p.status === 'dead' ? 'warn' : 'dead'}">${STATUS_NAME[p.status] || p.status}</span></li>`).join('')}</ul></div>`;
+}
 const STATUS_NAME = { alive: '생존', dead: '미발견 사망', deadRevealed: '사망(공개)', ejected: '추방' };
 function tabPlayers(v) {
   const fixable = v.paused && v.phase !== 'ended' && v.phase !== 'lobby' && v.phase !== 'briefing';
