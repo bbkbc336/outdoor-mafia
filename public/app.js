@@ -383,12 +383,7 @@ function renderBars() {
     ${v.phase !== 'lobby' && v.phase !== 'briefing' && v.phase !== 'ended' ? statusChip(v.me) : ''}`;
   ban.innerHTML = (!S.online ? '<div class="banner off">연결 끊김 — 재연결 중입니다. 지금은 행동할 수 없습니다.</div>' : '')
     + (v.paused ? '<div class="banner pause">⏸ 일시 정지 — 진행자 안내를 기다리세요</div>' : '');
-  document.querySelectorAll('[data-needs-online]').forEach(b => {
-    // 대기 중인 암살 버튼은 눌리게 두고(누르면 남은 시간 안내) 흐리게만 보입니다.
-    const waitKill = b.dataset.a === 'kill' && b.dataset.off === '1';
-    b.disabled = !S.online || (v.paused && !waitKill) || (b.dataset.off === '1' && !waitKill);
-    if (waitKill) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
-  });
+  document.querySelectorAll('[data-needs-online]').forEach(b => { b.disabled = !S.online || v.paused || b.dataset.off === '1'; });
 }
 
 function render() {
@@ -542,7 +537,11 @@ function viewActive(v) {
         <p class="small" style="margin:10px 0 0">동료: <b>${v.mafia.mates.map(m => esc(m.name) + (m.out ? ' (탈락)' : '')).join(', ') || '없음'}</b></p>
         ${(() => {
           const ready = v.mafia.killReadyAt <= serverNow() && !v.paused;
-          return `<button class="danger" data-a="kill" data-needs-online ${ready ? '' : 'data-off="1"'} ${bigRed}>${ready ? (killByScan() ? '🔪 등 QR 찍어 암살' : '🔪 암살하기') : `🔪 암살 대기 <span data-until="${v.mafia.killReadyAt}" ${v.paused ? `data-frozen="${v.mafia.killRemainMs}"` : ''} data-unit="kr" data-done="rerender"></span>`}</button>`;
+          // 대기 중에는 버튼을 막고, 남은 시간을 버튼 위 가장자리에 겹쳐 띄움(패널 높이가 시민 것과 같게 줄을 늘리지 않음)
+          const label = killByScan() ? '🔪 등 QR 찍어 암살' : '🔪 암살하기';
+          if (ready) return `<button class="danger" data-a="kill" data-needs-online ${bigRed}>${label}</button>`;
+          return `<div class="killwait"><span class="killtimer">⏳ 암살 가능까지 <b data-unit="kr" data-until="${v.mafia.killReadyAt}" ${v.paused ? `data-frozen="${v.mafia.killRemainMs}"` : ''} data-done="rerender"></b></span>
+            <button class="danger" data-a="kill" data-needs-online data-off="1" ${bigRed}>${label}</button></div>`;
         })()}`
     : `<p class="small" style="margin:10px 0 0">명단은 회의에서 확인된 정보만 반영됩니다.</p>
         <button class="danger" data-a="bigList" ${bigRed}>📋 명단 크게 보기</button>`);
