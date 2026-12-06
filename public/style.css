@@ -635,3 +635,9 @@ button.swapbtn { display: block; width: 100%; margin-top: 10px; }
 .killwait .killtimer { position: absolute; left: 50%; top: -9px; translate: -50% 0; z-index: 2; white-space: nowrap; padding: 2px 14px; line-height: 1.4; border-radius: 99px;
   background: #ffd23f; color: #1a1400; font-weight: 900; font-size: 16px; box-shadow: 0 2px 0 #a87a00; pointer-events: none; }
 .killwait .killtimer b { font-family: var(--digits, sans-serif); font-variant-numeric: tabular-nums; }
+/* 긴 이름 목록(암살 대상·투표): 두 줄, 넉넉한 간격, 찾기 칸 */
+.pickwrap { margin-top: 10px; }
+.pickwrap .picksearch { margin-bottom: 10px; }
+.picklist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.picklist .choice { margin-top: 0; min-height: 58px; text-align: center; overflow-wrap: anywhere; }
+.picklist [hidden], .pickwrap [hidden] { display: none; }

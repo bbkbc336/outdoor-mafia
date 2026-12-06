@@ -334,13 +334,41 @@ async function confirmKillByQr(val, name) {
   if (r) { killFlash(); toast('🔪 암살했습니다. 자연스럽게 자리를 떠나세요.', 'good', 3500); }
 }
 
+// 긴 이름 목록(암살 대상·투표): 가나다순, 두 줄, 이름·초성 찾기(예: 'ㅈㅁ' → 지민)로 잘못 누르는 일을 줄입니다.
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const choOf = (s) => [...s].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ch; }).join('');
+function nameMatch(name, q) {
+  q = String(q || '').replace(/\s/g, '').toLowerCase();
+  if (!q) return true;
+  const n = String(name || '').replace(/\s/g, '').toLowerCase();
+  return n.includes(q) || choOf(n).includes(q);
+}
+const byName = (a, b) => String(a.name).localeCompare(String(b.name), 'ko');
+const pickSearch = (id, n) => n > 6
+  ? `<input type="search" id="${id}" class="picksearch" placeholder="이름 또는 초성으로 찾기 (예: ㅈㅁ)" aria-label="이름으로 찾기" autocomplete="off" enterkeyhint="search">` : '';
+function applyPick(input) {
+  const box = input.parentElement && input.parentElement.querySelector('.picklist');
+  if (!box) return;
+  let shown = 0;
+  box.querySelectorAll('[data-name]').forEach(b => { const on = nameMatch(b.dataset.name, input.value); b.hidden = !on; if (on) shown++; });
+  const none = input.parentElement.querySelector('.picknone');
+  if (none) none.hidden = shown > 0;
+}
+document.addEventListener('input', (e) => {
+  if (!e.target.matches || !e.target.matches('.picksearch')) return;
+  if (e.target.id === 'voteSearch') S.voteQuery = e.target.value; // 화면을 다시 그려도 찾던 글자 유지
+  applyPick(e.target);
+});
+
 function openKill() {
   const v = S.view, m = v.mafia;
   if (killByScan()) return openKillScan();
   if (!m.targets.length) return toast('선택할 수 있는 대상이 없습니다.', 'bad');
   openModal(`<h2>🔪 대상 선택</h2>
     <p class="muted small">손이 닿는 거리에서 상대를 직접 보고 있을 때만 실행하세요. 앱은 거리를 확인하지 않습니다.</p>
-    ${m.targets.map(t => `<button class="choice" data-act="pick" data-id="${esc(t.id)}" data-name="${esc(t.name)}">${esc(t.name)}</button>`).join('')}
+    <div class="pickwrap">${pickSearch('killSearch', m.targets.length)}
+    <div class="picklist">${m.targets.slice().sort(byName).map(t => `<button class="choice" data-act="pick" data-id="${esc(t.id)}" data-name="${esc(t.name)}">${esc(t.name)}</button>`).join('')}</div>
+    <p class="picknone muted small" hidden>찾는 이름이 없어요.</p></div>
     <button data-act="close" style="margin-top:16px">취소</button>`, {
     pick: async (b) => {
       closeModal();
@@ -416,8 +444,11 @@ function render() {
   }
   S.lastKey = key;
   const y = S.lastPhase === v.phase ? window.scrollY : 0; // 단계가 바뀌면 맨 위부터
+  if (S.lastPhase !== v.phase) S.voteQuery = '';
   S.lastPhase = v.phase;
   app.innerHTML = html;
+  const vs = document.getElementById('voteSearch');
+  if (vs && S.voteQuery) { vs.value = S.voteQuery; applyPick(vs); }
   renderBars();
   window.scrollTo(0, y);
 }
@@ -668,7 +699,9 @@ function viewVoting(v) {
   if (!vt.eligible) inner = '<div class="card center"><b>투표권이 없습니다.</b><p class="muted small">결과를 기다리세요.</p></div>';
   else if (vt.cast) inner = `<div class="card good center"><div class="emoji">🗳️</div><h2>투표 완료</h2><p>선택: <b>${esc(vt.cast)}</b></p><p class="muted small">다른 사람의 선택은 마감 후 득표수만 공개됩니다.</p></div>`;
   else inner = `<div class="card"><h3>누구를 추방할까요?</h3>
-      ${vt.candidates.map(c => `<button class="choice" data-a="vote" data-id="${esc(c.id)}" data-name="${esc(c.name)}" data-needs-online>${esc(c.name)}${c.id === v.me.id ? ' (나)' : ''}</button>`).join('')}
+      <div class="pickwrap">${pickSearch('voteSearch', vt.candidates.length)}
+      <div class="picklist">${vt.candidates.slice().sort(byName).map(c => `<button class="choice" data-a="vote" data-id="${esc(c.id)}" data-name="${esc(c.name)}" data-needs-online>${esc(c.name)}${c.id === v.me.id ? ' (나)' : ''}</button>`).join('')}</div>
+      <p class="picknone muted small" hidden>찾는 이름이 없어요.</p></div>
       <button class="choice" data-a="vote" data-id="skip" data-name="건너뛰기" data-needs-online style="margin-top:16px;border-style:dashed">⏭ 건너뛰기</button></div>`;
   return `<div class="phase center">투표</div>
     <div class="timer" data-until="${v.phaseEndsAt}" ${v.paused ? `data-frozen="${v.remainMs}"` : ''}></div>${inner}`;
